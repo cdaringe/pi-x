@@ -19,7 +19,8 @@
   ],
   "pi": {
     "extensions": [
-      "./extensions"
+      "./extensions/task/index.ts",
+      "./extensions/throughput/index.ts"
     ],
     "skills": [
       "./skills"
