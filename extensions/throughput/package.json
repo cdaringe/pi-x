@@ -1,0 +1,10 @@
+{
+  "name": "@dpchamps/pi-throughput",
+  "version": "0.1.0",
+  "description": "Add smoothed PP/decode throughput to Pi's existing footer",
+  "type": "module",
+  "license": "MIT",
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  }
+}

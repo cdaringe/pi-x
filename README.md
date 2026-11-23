@@ -4,9 +4,10 @@ nifty [pi extensions](https://github.com/earendil-works/pi/blob/main/packages/co
 
 ## Extensions
 
-| Name                       | Description                                                    |
-| -------------------------- | -------------------------------------------------------------- |
-| [task](./extensions/task/) | `/task` — independently verified goal loops with retry backoff |
+| Name                                   | Description                                                    |
+| -------------------------------------- | -------------------------------------------------------------- |
+| [task](./extensions/task/)             | `/task` — independently verified goal loops with retry backoff |
+| [throughput](./extensions/throughput/) | Adds smoothed PP/decode throughput to Pi’s existing footer     |
 
 The root package discovers extensions from `./extensions`. See each extension's README for usage and configuration.
 
