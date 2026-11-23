@@ -22,7 +22,7 @@ const USAGE = [
   '  /task --goal "<prompt>" --implementer-model provider/id --checker-model provider/id',
   '  /task --goal "<prompt>" -d',
   "  /task --status",
-  "  /task --evaluator  (toggle evaluator view; Ctrl+Alt+E, scroll with Alt+PgUp/PgDn or Ctrl+Alt+K/J)",
+  "  /task --evaluator  (toggle evaluator view; Ctrl+Alt+V, scroll with Alt+PgUp/PgDn or Ctrl+Alt+K/J)",
   "  /task --list",
   "  /task --resume [id]",
   "  /task --stop",
@@ -683,7 +683,7 @@ export default function registerTaskExtension(pi: ExtensionAPI, options: Options
     description: "Run an independently checked goal task with retry backoff. Use /task --help for syntax.",
     handler: (args, ctx) => start(runtime, { args, ctx }),
   });
-  pi.registerShortcut(Key.ctrlAlt("e"), {
+  pi.registerShortcut(Key.ctrlAlt("v"), {
     description: "Toggle goal evaluator detail",
     handler: (ctx) => start(runtime, { args: "--evaluator", ctx }),
   });

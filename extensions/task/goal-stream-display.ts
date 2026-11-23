@@ -276,7 +276,7 @@ export function render({
         ? "History"
         : "Live";
   const heading = truncateToWidth(
-    theme.fg("muted", `${activity} · ${mouseWheel ? "Wheel / " : ""}Alt+PgUp/PgDn page · Ctrl+Alt+E close`),
+    theme.fg("muted", `${activity} · ${mouseWheel ? "Wheel / " : ""}Alt+PgUp/PgDn page · Ctrl+Alt+V close`),
     width,
   );
   if (state.active === "dialog")
@@ -325,7 +325,7 @@ export function render({
 
 function updateStatus(display: T): void {
   if (!display.ctx.hasUI) return;
-  const control = display.ctx.mode === "tui" ? "Ctrl+Alt+E" : "/task --evaluator";
+  const control = display.ctx.mode === "tui" ? "Ctrl+Alt+V" : "/task --evaluator";
   const indicator = frames[display.state.frame % frames.length];
   const label = match(display.state.active)
     .with(
