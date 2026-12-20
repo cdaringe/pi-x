@@ -1,207 +1,85 @@
-# task
+# Task
 
-Adds `/task` to work toward a goal until an independent evaluator verifies completion.
+Use `/task` when you want Pi to keep working until there's evidence the job is done. Your main Pi session does the work (the **implementer**). A separate Pi process checks it (the **evaluator**), unless you supply a shell command as the pass/fail test.
 
-## Usage
+## Start a task
 
-```text
-/task --goal "<prompt>"
-/task --goal "<prompt>" --implementer-model provider/id --checker-model provider/id
-/task --goal "<prompt>" -d
-/task --status
-/task --evaluator
-/task --list
-/task --resume
-/task --resume <id>
-/task --stop
-```
+After [installing pi-x](../../README.md#install), start `pi` from the project you want to change. Type `/task` commands into Pi's editor, not your shell.
 
-`--goal` (or `-g`) supplies a new goal. Quote values containing spaces. Positional prompts and task-type selectors are no longer accepted.
+Run `/task` with no arguments to choose how to verify the work, enter a task prompt, and pick the required models. In the terminal editor, **Enter** submits the text and **Shift+Enter** (or **Ctrl+J**) adds a line. **Esc** cancels setup without saving or starting a task.
 
-In interactive Pi, each omitted model opens a selection dialog. `--implementer-model` selects the main agent's model for this task; `--checker-model` selects the independent checker's model. Use `provider/id` from Pi's available models. `-d` (or `--defaults`) skips dialogs: an omitted implementer uses the current session model, and an omitted checker uses the selected implementer model. Explicit model flags skip their corresponding dialogs. In noninteractive modes, provide both model flags or use `-d`. The extension restores the previous session model when the task ends within the session.
+You can also provide some or all inputs as flags. Pi keeps the values you supply and asks only for the missing ones. For example, `/task --goal -d` asks for the prompt and uses the current model if one is selected. `/task --oracle` asks for both the prompt and the shell command. Without a UI, pass the required text and explicit models (or use `-d` with an available default).
 
-In the terminal, the model picker uses the available height and scrolls automatically as you move with **↑/↓** or **Page Up/Down**. Type to filter by provider or model ID; resizing the terminal changes how many models are visible. The resume picker works the same way. RPC clients receive the complete choice list and control their own scrolling.
+To start directly with the current model, replace the quoted goal with your own:
 
 ```text
-/task --goal "implement the cart feature and verify it end to end"
+/task --goal "Add CSV export to the reports page. Include the column names and respect the active filters." -d
 ```
 
-Use the equals form for a goal beginning with a hyphen, for example `/task --goal="--repair the parser"`.
+Give Pi something it can check. In this example the evaluator makes a checklist before work starts, then checks the live workspace when the implementer finishes a run. It can inspect files and diffs or run tests. If it finds a gap, Pi sends the implementer back to work with the evidence. The evaluator is told not to edit the project, but it isn't sandboxed.
 
-The line directly below the editor shows where your next message goes. **You → Implementer** means you are chatting with the main Pi agent, even if the evaluator view is open. During verification, sending a message interrupts the current check and sends it to the implementer; during backoff, it resumes the implementer immediately. During planning, the line reads **You → Goal update**: your message is queued for the planner and included when implementation starts. In an evidence exchange, your message goes to the implementer, who can relay evidence to the waiting evaluator through the extension. Use `/task --status` to see the current phase and `/task --stop` to pause it. Stopping or shutting down the session cancels pending retries and aborts an active checker.
+Use `-d` (`--defaults`) to skip model pickers when defaults are available. It fills in only the models you didn't name: the implementer defaults to the current session model, and the checker defaults to whichever model the implementer is using. If no session model is selected, Pi asks you to pick an implementer. For example, `-d --implementer-model provider/id` uses that model for both roles unless you also pass `--checker-model provider/id`. Without `-d`, Pi asks you to pick any required model you didn't name. If Task switches your session model, it switches back when the task ends.
 
-The main Pi window remains the implementer's native transcript and editor. `╭─ IMPLEMENTER` and `╰─ IMPLEMENTER` entries bracket each work or evidence reply, including its messages and tool calls. An animated footer status names the active role. The evaluator uses a separate Pi process for planning and for each verification run; that process exits before normal implementation starts. Its view stays collapsed in the footer by default. Use `/task --evaluator` or **Ctrl+Alt+V** to open the actor view above the editor. When implementation starts, the evaluator view collapses automatically. Reopen it during implementation to inspect its last run; the pane is labeled **Evaluator idle · last run**. The view uses the available terminal height and shows assistant text with Pi's Markdown renderer, tool calls, and tool output. In fullscreen Pi, the mouse wheel scrolls the evaluator when the pointer is over its pane; elsewhere it scrolls Pi's transcript. Plain **Page Up/Down** remains bound to Pi's transcript. **Alt+Page Up/Down** pages through the evaluator in either TUI mode, and **Ctrl+Alt+K/J** moves ten lines. Scrolling holds the view on a snapshot until you return to Live. The evaluator view renders its Pi JSON stream inside the main UI; it does not embed a second interactive Pi session. During an evidence request, the view opens two columns for the implementer's reply and the waiting evaluator. Narrow terminals stack them. The checker continues in the same process after the reply is routed back through IPC.
+Quote the goal if it contains spaces. `--prompt` and `-g` are aliases for `--goal`. If the goal starts with a hyphen, use `--goal="--help should list the export options"`.
 
-```mermaid
-flowchart LR
-    User --> Editor[Main Pi editor: recipient shown below]
-    Editor -->|implementation, verification, evidence| Main[Main Pi session: implementer]
-    Editor -->|planning goal update| Extension
-    Main --> Transcript[Native transcript and editor]
-    Checker[Checker Pi process: evaluator] -->|JSON stream| Widget[Expandable actor widget]
-    Main -->|evidence reply| Extension[Task extension: IPC router]
-    Checker -->|evidence request| Extension
-    Extension -->|question| Main
-    Extension -->|reply to same run| Checker
-    Main -->|reply stream during dialog| Widget
+## Let a command decide when you're done
+
+If you already have a good regression test, use it instead of a model review. For this example, start Pi in the directory with the `package.json` that defines `test` and `typecheck`. Use your project's own check if those scripts don't exist:
+
+```text
+/task --goal "Fix the report export regression without weakening the tests" --oracle "npm test && npm run typecheck" -d
 ```
 
-When the implementer needs information or a physical action, it can call `task_ask_user`. Pi pauses that implementing run and shows a confirmation or text input dialog. For example, the implementer can ask you to turn on a device and confirm when it is ready. A declined or dismissed dialog is reported to the implementer; it does not count as confirmation. The dialog requires a Pi UI. In a mode without one, the tool reports that the request cannot be shown. While this prompt is open, there is no task retry timer running. If the checker requested the evidence, its 10-minute active-work clock is paused until the implementer's answer returns to the same checker run.
+An **oracle** is a command you choose. There's no planner or evaluator model, so leave off `--checker-model`. Pi runs the command in the task's working directory when the implementer finishes a run. Exit code `0` completes the task. If the command fails or times out, the implementer gets the end of the output and tries again. While the task is active, `/task --evaluator` shows the exit status or timeout and up to the last 32 KiB of combined output.
 
-## Resume an unfinished goal
+The command runs with your environment and permissions, without a TTY. It uses `/bin/sh` on POSIX and `ComSpec` (falling back to `cmd.exe`) on Windows. It's not sandboxed and doesn't go through Pi's Bash tool. Use a trusted, noninteractive command that returns a failure if any required check fails. Use `&&` to run both checks in the example so a passing typecheck can't hide a failing test.
 
-`/task --list` shows saved goals for the current workspace with short IDs. `/task --resume` opens a searchable, paged picker; `/task --resume <id>` resumes the matching ID directly. In a mode without an interactive UI, pass an ID you previously copied from the list or from a saved record. A goal still running in another live Pi process cannot be resumed. If a saved model is no longer available, interactive Pi asks for replacement models.
+## Stop and resume
 
-Task records live under Pi's agent directory in `task-goals/` as private JSON files. They retain the goal, text updates, user dialog answers, and model choices. `/task --stop`, session shutdown, and interrupted runs leave the record available; independent completion removes it. Records remain even when Pi was started with `--no-session`.
+Use `/task --stop` to save the task for later and cancel verification and retries. If the implementer is in the middle of a regular run, stopping the task loop doesn't interrupt that run; abort it in Pi if you need it to stop now. Only one task can run in a Pi session.
 
-Resume creates a new checker checklist and verifies the **current workspace before the implementer works again**. If the goal is already complete, the task ends without an extra implementing turn. If it is incomplete, the checker supplies fresh gaps and the normal backoff loop continues. In-flight agent and checker runs are not restored. Starting a new Pi session also starts a new conversation; the resumed implementer receives the saved goal and updates plus fresh checker feedback. Image attachments are not stored in the task record, so resend any image needed after a restart.
+To pick up later, start Pi in the same working directory. Run `/task --resume` to pick a task, or use `/task --list` to find the ID and pass it to `/task --resume <id>`. A task still running in another Pi process can't be resumed.
 
-## How it works
+Pi checks what's on disk before it asks the implementer to do more work. It rebuilds the checklist or reruns the saved oracle command. If that check passes, the task is done and Pi removes the saved record.
 
-The task uses two agent roles: Worker 1 is the main Pi agent that implements the goal; Worker 2 is an independent checker launched in a separate Pi process for planning or evaluation. The task extension controls model selection, waits, and retries shown in gray.
+Task records live under `~/.pi/agent/task-goals/` (or `task-goals/` in your configured Pi agent directory), even with `--no-session`. They keep the goal, models, settings, and text updates, including dialog answers. Resume doesn't restore a running turn or image attachments. Resend any images Pi still needs.
 
-```mermaid
-stateDiagram-v2
-    accTitle: Goal task workers and state transitions
-    accDescr: One implementer and one checker role alternate. The checker can pause its current run for up to five evidence dialogs with the implementer, which may ask the user to act. Stopping saves an unfinished goal; resuming rebuilds the checklist and verifies the live workspace.
+## Watch or redirect a task
 
-    state "Worker 2: checker plans checklist" as Planning
-    state "Worker 1: implementer works" as Working
-    state "Worker 2: checker verifies workspace" as Checking
-    state "Worker 2: checker waits in evidence tool" as EvidenceWait
-    state "Worker 1: implementer answers" as EvidenceAnswer
-    state "User: answer or perform action" as UserDialog
-    state "Extension: select models" as Models
-    state "Extension: planning retry" as PlanningRetry
-    state "Extension: goal backoff" as GoalBackoff
-    state "Extension: checker retry" as CheckingRetry
-    state "Extension: saved, paused goal" as Paused
+Run `/task --status` in Pi to see whether the task is planning, implementing, checking, or waiting to retry. If nothing is running, you'll see `Task: no active goal`.
 
-    classDef implementer fill:#ddf5e3,stroke:#2d6a4f,color:#123524
-    classDef checker fill:#e2f0ff,stroke:#2563a6,color:#102a43
-    classDef extension fill:#f1f3f5,stroke:#687076,color:#202428
-    classDef user fill:#fff3cd,stroke:#9a6700,color:#423000
-    class Working,EvidenceAnswer implementer
-    class Planning,Checking,EvidenceWait checker
-    class Models,PlanningRetry,GoalBackoff,CheckingRetry,Complete,Stopped,Paused extension
-    class UserDialog user
+While a task runs, the **taskmode** row above the editor shows the goal and phase, including when the evaluator is waiting for evidence. Evaluator output is buffered and stays hidden until you expand the pane.
 
-    [*] --> Models: /task --goal
-    Models --> Planning: selections made or defaults requested
-    Models --> Stopped: selection cancelled, model unavailable, or session shutdown
-    Paused --> Planning: /task --resume, rebuild checklist
+### Open the evaluator pane
 
-    Planning --> Working: checklist ready, send goal to implementing agent
-    Planning --> Checking: resumed goal, verify workspace first
-    Planning --> Planning: new user information refreshes checklist
-    Planning --> PlanningRetry: checker creation or planning fails
-    PlanningRetry --> Planning: retry delay expires
+To see live output and the checklist in the bordered pane, run `/task --evaluator` or press **Ctrl+Alt+V**. In fullscreen Pi, you can also click **Evaluator** (or **Oracle**) in the taskmode row to toggle the pane. Click the pane's top border to collapse it. The pane closes when the implementer gets back to work; reopen it to see the last check.
 
-    Working --> Checking: implementing agent settles
-    Working --> Working: new user message steers current run
-    Working --> UserDialog: task_ask_user pauses this run
-    UserDialog --> Working: answer resumes same run
-    Checking --> EvidenceWait: request specific evidence (at most five)
-    EvidenceWait --> EvidenceAnswer: extension forwards question
-    EvidenceAnswer --> UserDialog: task_ask_user if user action needed
-    UserDialog --> EvidenceAnswer: answer resumes evidence reply
-    EvidenceAnswer --> Checking: reply returns to the same checker run
-    Checking --> Working: new user message cancels current check
-    Checking --> Complete: independent evaluator verifies every criterion
-    Checking --> GoalBackoff: goal incomplete with evidence-based gaps
-    GoalBackoff --> Working: delay expires, send goal and gaps
-    GoalBackoff --> Working: new user message cancels backoff
-    Checking --> CheckingRetry: checker fails or times out
-    CheckingRetry --> Checking: delay expires, evaluate same workspace
-    CheckingRetry --> Working: new user message cancels retry
+Scroll with **Alt+Page Up/Down**, **Ctrl+Alt+K/J**, or the mouse wheel in fullscreen Pi. New output won't move what you're reading. Go back to the bottom or reopen the pane to follow live output again.
 
-    Planning --> Paused: invalid checker launch configuration
-    Planning --> Paused: implementer model switch fails
-    Working --> Paused: implementing run aborted
-    Planning --> Paused: /task --stop or session shutdown
-    PlanningRetry --> Paused: /task --stop or session shutdown
-    Working --> Paused: /task --stop or session shutdown
-    Checking --> Paused: /task --stop or session shutdown
-    EvidenceWait --> Paused: /task --stop or session shutdown
-    EvidenceAnswer --> Paused: /task --stop or session shutdown
-    UserDialog --> Paused: /task --stop or session shutdown
-    CheckingRetry --> Paused: /task --stop or session shutdown
-    GoalBackoff --> Paused: /task --stop or session shutdown
+### Send an update
 
-    Complete --> [*]
-    Paused --> [*]
-    Stopped --> [*]
-```
+Look below the editor before you send a message:
 
-The checker stays in its current run while its evidence tool waits for the implementer. The implementer can ask the user through `task_ask_user` before replying. The checker then continues and verifies evidence directly. A checker retry does not start another implementing run; an incomplete goal or new user information sends the implementer back to work. Both retry paths back off from 1 second to a maximum of 60 seconds.
+- **You → Goal update**: your message goes into planning and is passed on to the implementer.
+- **You → Implementer**: you're talking to the main Pi agent, even with the evaluator pane open. During verification, sending a message cancels the check and sends the agent back to work. Between attempts, it skips the remaining wait.
+- If the evaluator is waiting for evidence, the message goes to the implementer without cancelling the check. The evaluator can ask where to find evidence and then check it itself.
 
-## Retry backoff
+If Pi needs information only you have or needs you to do something (say, turn on a device), it can open a `task_ask_user` dialog. Read the request before confirming. Dismissing it doesn't count as confirmation. This requires a client that supports Pi's dialogs. The evaluator's timeout pauses while it's waiting for an evidence reply, including time you spend answering the dialog.
 
-When the evaluator reports an unmet goal, the extension waits before sending the original prompt and the evaluator's evidence-based gaps to the implementing agent. Successive delays are **1, 2, 4, 8, 16, 32, then 60 seconds**, capped at 60 seconds for every subsequent retry. Each new task starts at 1 second.
+Retries start at one second and double up to a minute by default. An unmet criterion sends the implementer back to work; a checker error or timeout retries the check without another implementing turn. There's no automatic limit on attempts, so stop the task if it keeps missing the same criterion.
 
-There is no run limit: the loop continues until the goal is independently verified or the user stops it. Checker creation, planning, and evaluation failures (including timeout or an invalid decision) retry with a separate exponential backoff of **1, 2, 4, …, 60 seconds**. Planning retries occur before implementation starts; evaluation retries check the same workspace without starting another implementing run. Successful planning or evaluation resets the checker retry delay. User cancellation or an aborted implementing-agent run stops the task immediately. Invalid launch configuration, unavailable models, and failed implementer model switches stop the task with an error.
+## Change a running task
 
-## Independent verification
+While a task is running, use `/task configure` in the terminal UI or click the gear in fullscreen Pi. The drawer shows only settings for the current task and its verification method, with labels and values in separate columns. Select a field with **↑/↓** and **Enter**. In a text editor, **Enter** accepts the draft and **Shift+Enter** (or **Ctrl+J**) adds a line. Select **Apply changes** to save; **Esc** or **Cancel** in the main drawer discards unsaved changes.
 
-Each task uses an independent evaluator running in a separate Pi process with the **selected checker model** and the main session's thinking level.
+- **Task prompt:** Replaces the saved goal. The implementer sees it at the start of its next run.
+- **Verification method:** Switch between an independent evaluator and an oracle. Switching to an oracle prompts for the pass/fail command.
+- **Oracle command:** Edits the pass/fail command for oracle tasks only.
+- **Implementer / checker model:** Takes effect on the next run of that role. Only evaluator tasks show the checker model.
+- **Verification timeout:** Defaults to 10 minutes per planner, checker, or oracle run. Changes apply to future runs.
+- **Retry delay cap:** Defaults to 60 seconds. Changing it won't affect a wait already underway.
+- **Evidence requests:** Evaluator tasks only. Defaults to 5 per task. Set it to 0 to prevent new requests. The count starts over on resume.
 
-Before implementation starts, the evaluator:
+These settings are saved with this task, not applied to every Pi session. Editing the goal or oracle doesn't interrupt work in progress, but an old verification result can't complete the revised task. Pi checks the new definition instead.
 
-1. Inspects the starting workspace.
-2. Creates a private temporary Markdown checklist with concrete acceptance criteria.
-3. Adds a direct verification method to every checklist item.
-
-Planner text, tool calls, and tool output stream into the expandable evaluator view while planning is active. When planning finishes, the generated checklist follows that activity in the view. Later evaluation runs add their own activity and updated checklist.
-
-Whenever the main agent settles, a fresh evaluator run reads that checklist and inspects the live workspace. It is explicitly instructed to:
-
-- verify with files, diffs, tests, typechecks, and focused commands;
-- distrust claims, summaries, and pre-checked boxes without reproducing evidence;
-- update the checklist with evidence and remaining gaps;
-- never implement fixes or modify project files;
-- report complete only when every criterion is independently verified.
-
-The checker runs in [Pi JSON mode](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/json.md). The extension reads completed `message_end` events and waits for `agent_settled`, so tool turns and automatic recovery do not become the final decision. The final assistant message must end normally and contain one JSON decision object, optionally wrapped in a whole-response JSON fence. Malformed JSONL, ambiguous text, truncated output, and missing settlement fail that checker run and use the checker retry path.
-
-The implementing agent does not receive or author the checklist. If the goal is incomplete, it receives the original prompt plus the evaluator's concise, evidence-based gaps. The evaluator's scratchpad is removed when the task ends.
-
-During evaluation, the checker may call `request_goal_evidence` after trying direct verification. It must name the criterion, ask one specific question, and say what it already inspected. The extension forwards the question to the implementer and passes the implementer's reply into the **same blocked checker run**. If the answer needs a user action, the implementer can show the user dialog before replying. User updates received during this exchange also reach the checker. The checker treats the implementer's reply only as a pointer and independently inspects files or reruns commands before accepting it. At most five dialogs are forwarded per task; later requests receive a limit message and unresolved criteria remain incomplete. The checker run's active-work timeout pauses while it waits for an evidence reply.
-
-Goal evaluators inherit the host's resource and security restrictions and project-trust decision. They use the selected checker model and the main session's thinking level. Each evaluator run has a 10-minute timeout.
-
-## Status
-
-The footer's `task` slot shows the current phase, for example:
-
-- `↻ task goal planning`
-- `↻ task goal 1`
-- `↻ task goal checking (2)`
-- `↻ task goal evidence request 2/5`
-- `↻ task goal retrying in 2s (2)`
-- `↻ task goal checker retrying in 1s (1)`
-
-The role footer marks the active worker, for example `Active: Implementer · Evaluator idle ▸`, `Active: Evaluator running ▾`, or `Active: Implementer answering · Evaluator waiting`. The line below the editor names the recipient of your next message. **Ctrl+Alt+V** closes or opens the actor view; **Alt+Page Up/Down** or **Ctrl+Alt+K/J** scrolls its recent output.
-
-Only one task can be active in a session at a time.
-
-## Module design
-
-Tests live in `__tests__` directories beside their source modules.
-
-Each domain module exports a `T` data type and free functions over it, imported as a module namespace:
-
-```ts
-import * as Task from "./task.js";
-
-const planning = Task.create({ prompt: "fix checkout" });
-const working = Task.work(planning);
-const checking = Task.check(working);
-```
-
-`Task` models phases as a readonly discriminated union. Transitions return new values; backoff, status text, and continuation prompts are pure functions. `TaskArgs.parse` and `GoalDecision.parse` return `@praha/byethrow` results for invalid input.
-
-`TaskModels.choose` resolves explicit model flags, interactive selections, or defaults before the checker starts. The selected implementer model is applied when work begins, then the previous session model is restored when the task stops.
-
-`GoalChecker.T` stores configuration and scratchpad paths. `GoalChecker.create`, `initialize`, `evaluate`, and `dispose` perform the subprocess and filesystem work and return async results. Hosts and tests can inject a `GoalChecker.Operations` module through the extension's `goalChecker` option.
-
-`GoalStreamDisplay.applyUpdate` computes immutable display content. `TaskSession` owns cancellation, timers, and resource cleanup. The entry point wires these modules to Pi events, keeping mutable resource handles at the effect boundary.
+For a command reminder in Pi, run `/task --help`.

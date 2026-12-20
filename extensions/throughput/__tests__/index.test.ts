@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import extension from "../index.js";
+import extension from "../src/index.js";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -40,14 +40,35 @@ it("adds only its status, persists completed turns, and restores branch samples"
   emit("before_provider_request");
   emit("message_start", { message: identity });
   clock.mockReturnValue(1000);
-  emit("message_update", { assistantMessageEvent: { delta: "hello", type: "thinking_delta" }, message: identity });
+  emit("message_update", {
+    assistantMessageEvent: { delta: "hello", type: "thinking_delta" },
+    message: identity,
+  });
   clock.mockReturnValue(2000);
-  emit("message_update", { assistantMessageEvent: { delta: "world", type: "text_delta" }, message: identity });
-  const message = { ...identity, stopReason: "stop", usage: { cacheRead: 900, cacheWrite: 20, input: 80, output: 50 } };
+  emit("message_update", {
+    assistantMessageEvent: { delta: "world", type: "text_delta" },
+    message: identity,
+  });
+  const message = {
+    ...identity,
+    stopReason: "stop",
+    usage: { cacheRead: 900, cacheWrite: 20, input: 80, output: 50 },
+  };
   emit("turn_end", { message });
-  expect(appendEntry).toHaveBeenCalledWith("throughput-sample-v2", { decode: 25, model: "m", pp: 100, provider: "a" });
+  expect(appendEntry).toHaveBeenCalledWith("throughput-sample-v2", {
+    decode: 25,
+    model: "m",
+    pp: 100,
+    provider: "a",
+  });
   expect(status()).toBe("PP≈ 100.0 | decode≈ 25.0 tok/s");
-  branch([{ customType: "throughput-sample-v2", data: appendEntry.mock.calls[0][1], type: "custom" }]);
+  branch([
+    {
+      customType: "throughput-sample-v2",
+      data: appendEntry.mock.calls[0][1],
+      type: "custom",
+    },
+  ]);
   emit("session_tree");
   expect(status()).toContain("decode≈ 25.0");
   ctx.model = { id: "other", provider: "a" };
@@ -63,13 +84,40 @@ it("adds only its status, persists completed turns, and restores branch samples"
   emit("before_provider_request");
   emit("message_start", { message: identity });
   clock.mockReturnValue(4000);
-  emit("message_update", { assistantMessageEvent: { delta: "partial", type: "text_delta" }, message: identity });
+  emit("message_update", {
+    assistantMessageEvent: { delta: "partial", type: "text_delta" },
+    message: identity,
+  });
   emit("turn_end", { message: { ...message, stopReason: "aborted" } });
   expect(appendEntry).toHaveBeenCalledTimes(1);
   expect(ctx.ui.setFooter).not.toHaveBeenCalled();
-  expect(ctx.ui.setStatus.mock.calls.every(([key]) => key === "throughput")).toBe(true);
+  expect(
+    ctx.ui.setStatus.mock.calls.every(([key]) => key === "throughput"),
+  ).toBe(true);
   emit("session_shutdown");
   expect(ctx.ui.setStatus).toHaveBeenLastCalledWith("throughput", undefined);
+});
+
+it("restores only validated rates from the active branch", () => {
+  const { ctx, emit, branch } = setup();
+  branch(
+    [
+      null,
+      [],
+      {},
+      { model: "m", pp: Infinity, provider: "a" },
+      { decode: 25, model: "m", pp: "bad", provider: "a" },
+    ].map((data) => ({
+      customType: "throughput-sample-v2",
+      data,
+      type: "custom",
+    })),
+  );
+  emit("session_start");
+  expect(ctx.ui.setStatus).toHaveBeenLastCalledWith(
+    "throughput",
+    "PP≈ — | decode≈ 25.0 tok/s",
+  );
 });
 
 it("does not issue UI calls without a UI", () => {

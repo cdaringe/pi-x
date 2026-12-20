@@ -1,0 +1,19 @@
+{
+  "name": "@cdaringe/pi-bash-stall-guard",
+  "description": "Stops Bash commands that go too long without a new checkpoint.",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": ">=1.4.0"
+  },
+  "dependencies": {
+    "@praha/byethrow": "^0.13.0",
+    "zod": "4.6.7"
+  }
+}

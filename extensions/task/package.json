@@ -1,10 +1,15 @@
 {
-  "name": "@dpchamps/pi-task",
+  "name": "@cdaringe/pi-task",
   "version": "0.3.0",
   "description": "pi extension: /task — independently verified goal loops with retry backoff",
-  "author": "dpchamps",
+  "author": "cdaringe",
   "license": "MIT",
   "type": "module",
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*"
   },
@@ -12,7 +17,6 @@
     "@earendil-works/pi-tui": "1.4.0",
     "@praha/byethrow": "^0.13.0",
     "rxjs": "^7.8.2",
-    "ts-pattern": "^5.9.2",
     "typebox": "^1.4.3"
   }
 }

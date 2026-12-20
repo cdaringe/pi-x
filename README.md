@@ -1,31 +1,44 @@
 # pi-x
 
-nifty [pi extensions](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md).
+Extensions for the [Pi coding agent](https://pi.dev/):
 
-## Extensions
+- [Alignment Checkpoint](extensions/alignment-checkpoint/README.md): Pause the first tool batch so the model can check its plan against global and project instructions.
+- [Task](extensions/task/README.md): Give Pi a goal and have a separate model or a shell command check the work before Pi calls it done.
+- [Throughput](extensions/throughput/README.md): See how fast your model processes the prompt and generates tokens, right in the footer.
+- [Bash Stall Guard](extensions/bash-stall-guard/README.md): Cut short agent Bash calls that stop making progress. Requires Linux with a systemd user manager.
+- [Background Tasks](extensions/background-tasks/README.md): Let a long shell job run while Pi does other work, then pick up when the result arrives.
 
-| Name                                   | Description                                                    |
-| -------------------------------------- | -------------------------------------------------------------- |
-| [task](./extensions/task/)             | `/task` — independently verified goal loops with retry backoff |
-| [throughput](./extensions/throughput/) | Adds smoothed PP/decode throughput to Pi’s existing footer     |
+## Install
 
-The root package explicitly declares each extension’s `index.ts` entry point; helper and test modules are not extension resources. See each extension's README for usage and configuration.
+With Pi installed, run this in your shell, then start Pi or run `/reload` in an open session:
 
-## Installing
-
-```bash
+```sh
 pi install git:github.com/cdaringe/pi-x
 ```
 
-## Development
+The package includes all extensions listed above. Run `pi config` to turn off any you don't want. Disable Bash Stall Guard if you're not on a supported system or want to keep another extension's Bash override.
 
-```bash
-corepack pnpm install
-npm run format
+## Work on the extensions
+
+From the repo root, install dependencies and try one extension in isolation:
+
+```sh
+corepack pnpm install --frozen-lockfile
+pi --no-extensions -e ./extensions/task/src/index.ts
+```
+
+Swap the path for another extension's `src/index.ts` to try it instead. No build step is needed; run `/reload` in Pi after editing. If you start Pi here with project settings enabled and without `--no-extensions`, `.pi/settings.json` loads the local Throughput and Background Tasks extensions.
+
+```sh
+npm run format        # rewrite files with Biome
 npm run format:check
 npm run typecheck
 npm test
-npm run knip
+npm run knip          # look for unused files, exports, and dependencies
 ```
 
-Biome formats code and sorts object properties and TypeScript interface members. Knip checks for unused files, exports, and dependencies.
+The full test suite includes [Bash Stall Guard demos](extensions/bash-stall-guard/README.md#run-the-demos) that need a working systemd user manager. To run the rest of the suite without one:
+
+```sh
+npm test -- --exclude extensions/bash-stall-guard/__tests__/demos.test.ts
+```

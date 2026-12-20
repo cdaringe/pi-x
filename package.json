@@ -19,14 +19,27 @@
   ],
   "pi": {
     "extensions": [
-      "./extensions/task/index.ts",
-      "./extensions/throughput/index.ts"
+      "./extensions/alignment-checkpoint/src/index.ts",
+      "./extensions/task/src/index.ts",
+      "./extensions/throughput/src/index.ts",
+      "./extensions/bash-stall-guard/src/index.ts",
+      "./extensions/background-tasks/src/index.ts"
     ],
     "skills": [
       "./skills"
     ]
   },
+  "knip": {
+    "workspaces": {
+      "extensions/bash-stall-guard": {
+        "ignoreBinaries": [
+          "systemd-run"
+        ]
+      }
+    }
+  },
   "scripts": {
+    "demo:bash-stall-guard": "PI_BASH_STALL_GUARD_DEMOS=1 vitest run extensions/bash-stall-guard --reporter=verbose",
     "format": "biome check --write --linter-enabled=false .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

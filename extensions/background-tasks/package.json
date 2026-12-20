@@ -1,0 +1,26 @@
+{
+  "name": "@cdaringe/pi-background-tasks",
+  "version": "0.1.0",
+  "description": "Pi extension: supervised background shell jobs with a live stream drawer",
+  "author": "cdaringe",
+  "license": "MIT",
+  "type": "module",
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-ai": "1.4.0",
+    "@earendil-works/pi-tui": "1.4.0",
+    "typebox": "^1.4.3"
+  },
+  "dependencies": {
+    "@praha/byethrow": "^0.13.0"
+  }
+}
