@@ -1,0 +1,24 @@
+{
+  "name": "@cdaringe/pi-research-ledger",
+  "version": "0.1.0",
+  "description": "Durable research attempts, recall and strategy reviews for Pi",
+  "type": "module",
+  "license": "MIT",
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-ai": "*",
+    "typebox": "*"
+  },
+  "dependencies": {
+    "@praha/byethrow": "^0.13.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-ai": "1.4.0",
+    "typebox": "1.3.27"
+  }
+}

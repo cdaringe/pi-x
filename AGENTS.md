@@ -1,0 +1,3 @@
+- Any TypeScript should prefer OCaml-like abstraction oriented modules
+- Leverage byethrow for pipelines and error handling
+- Prefer functional, highly semantic, non-imperative code whenever possible
