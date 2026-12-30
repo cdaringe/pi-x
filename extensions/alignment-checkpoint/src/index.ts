@@ -1,7 +1,4 @@
-import type {
-  ExtensionAPI,
-  SessionEntry,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { trackInstructions } from "./instructions.js";
 
 const checkpoint = (paths: string[]): string =>
@@ -13,30 +10,14 @@ const checkpoint = (paths: string[]): string =>
     "If the action complies, issue it again. Otherwise, resolve missing prerequisites or change course. Do not narrate.",
   ].join("\n");
 
-// pi-clm persists an incremented revision for applied edits and resets, but
-// not for rejected edits. Inspect only the active branch, never the mirror.
-const clmRevision = (branch: SessionEntry[]): number => {
-  const entry = branch
-    .slice()
-    .reverse()
-    .find(
-      (item) =>
-        item.type === "custom" && item.customType === "live-context-state",
-    );
-  const data = entry?.type === "custom" ? entry.data : undefined;
-  return data &&
-    typeof data === "object" &&
-    "revision" in data &&
-    typeof data.revision === "number"
-    ? data.revision
-    : 0;
-};
+type Phase = "due" | "holding-batch" | "passing-batch" | "ready";
 
-type Phase = "due" | "holding-batch" | "ready";
-
-export default function alignmentCheckpoint(pi: ExtensionAPI): void {
+export default function alignmentCheckpoint(
+  pi: ExtensionAPI,
+  random: () => number = Math.random,
+): void {
   let phase: Phase = "due";
-  let revision = 0;
+  let chance = 1;
   let instructions: ReturnType<typeof trackInstructions> | undefined;
   const arm = () => {
     phase = "due";
@@ -50,16 +31,12 @@ export default function alignmentCheckpoint(pi: ExtensionAPI): void {
     // Also covers steering and follow-ups delivered inside a running request.
     if (message.role === "user") arm();
   });
-  pi.on("session_compact", arm);
   pi.on("session_tree", arm);
 
-  pi.on("context_with_system", ({ messages }, ctx) => {
+  pi.on("context_with_system", ({ messages }) => {
     // Only a new model request can release a blocked batch, not its siblings.
     const responding = phase === "holding-batch";
-    if (responding) phase = "ready";
-    const next = clmRevision(ctx.sessionManager.getBranch());
-    if (revision !== next) arm();
-    revision = next;
+    if (responding || phase === "passing-batch") phase = "ready";
     const update = instructions?.update(messages);
     if (update?.changed && !responding) arm();
     if (update?.messages) return { messages: update.messages };
@@ -72,7 +49,13 @@ export default function alignmentCheckpoint(pi: ExtensionAPI): void {
         reason:
           "Held with the same alignment checkpoint. This call did not run.",
       };
-    if (phase === "ready" && !instructions?.changed()) return;
+    if (phase === "passing-batch") return;
+    if (phase === "ready" && !instructions?.refreshChanged()) return;
+    if (chance < 1 && random() >= chance) {
+      phase = "passing-batch";
+      return;
+    }
+    chance /= 2;
     phase = "holding-batch";
     return { block: true, reason: checkpoint(instructions?.paths ?? []) };
   });

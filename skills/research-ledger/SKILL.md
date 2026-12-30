@@ -1,69 +1,78 @@
 ---
-
 name: research-ledger
-description: Keep a project research ledger across sessions and model changes. Use to import existing Markdown research notes, resume a long investigation, check a proposal against failed attempts, or record evidence and decide what to try next.
+description: Test hypotheses and choose the next branch of an investigation. Use this skill to resume work, check a proposal, import notes, or record a result for the next investigator.
 ---
 
 # Research ledger
 
-Make the next decision possible without the chat history. Keep plain Markdown in the project's `.research/` (or the user's chosen directory). Use project-relative paths, stable IDs and durable evidence, not session IDs or scratch files. Don't create a second ledger if one already exists.
+Start with one question: **What decision will this test help you make?** Keep the evidence and the next action in the project ledger (`.research/` by default). The next investigator must be able to continue without the chat history.
 
-## Choose the operation
+## Choose the procedure
 
-- **Import** existing Markdown: read [references/import.md](references/import.md) relative to this skill. Follow that procedure instead of running experiments.
-- **Init**: create the starting files below from the user's stated objective. Leave unknowns explicit. Stop after setup.
-- **Brief** or **check a proposal**: orient and search as below, read-only. Return the evidence, closest attempts, what differs and the next decision. Don't start work.
-- **Investigate**: follow the cycle below within the user's scope. If asked only to **record** a result, reconcile it with existing records without rerunning work.
+| User request | What to do |
+| --- | --- |
+| Brief me or check a proposal | Read only. Cite the most relevant evidence. Explain what differs and what decision remains. Do not create or repair a ledger. Do not start a test. |
+| Initialize a ledger | Use the user's objective to set up the [ledger files](references/ledger.md). Identify missing information. Stop after setup. |
+| Import notes | Follow the [import procedure](references/import.md). Do not run tests. |
+| Record a result | Compare the supplied result with existing evidence. Record any difference. Do not repeat the test. |
+| Investigate | Use the procedure below. Stay within the user's scope. If you work without supervision, make only decisions you can reverse. Do not assume additional permissions. |
 
-## With the optional Pi extension
+## Traverse the investigation
 
-When `research_init` is available, use it for setup at the default `.research/` location. For live investigations **use the tools** instead of hand-writing attempts. Use `research_frontier` and `research_search` for orientation, `research_propose` for a hypothesis, then `research_begin` in a separate step after comparing returned matches. Use `research_checkpoint` as you learn, and `research_conclude` with the outcome, evidence, limits, stable obstacle name and next action. Keep each input field on one line. The tools maintain the marked sections in status and frontier. Keep manual notes outside the markers. Use `research_sync` to rebuild those sections after an interruption and `research_validate` to audit structure. Do not use live transitions to import history.
+Use a graph to keep track of alternatives. A **node** is a statement of what you know, under what conditions, and from which source. An **edge** is a hypothesis: “If this explanation is correct, this test should give this result.” A prediction is not evidence. The **frontier** lists branches worth testing, including alternatives from earlier decisions.
 
-When a review is due, read the last three completed attempts since the previous review (or all if fewer). Cite those IDs in `research_review` evidence. Identify a common assumption, explain what would refute it, compare alternatives and choose a distinguishing test. If none is feasible, record the blocker and evidence rather than silently relaxing the goal. Without tools, record the same assessment in `strategy.md` after five results or three similar obstacles.
+### 1. Check prior work
 
-For unattended work, make reversible decisions within scope. Record uncertainty and continue with independent work instead of asking for routine clarification. Never assume new permissions. A reviewer or read-only task must not write or begin attempts.
+Read the charter, the status, and the active attempt, if one exists. Identify the decision and the condition for success. Before you resume a test, check the project files, the work still in progress, and the saved evidence.
 
-## Starting files
+Search for earlier attempts. Use the proposed mechanism, other names for it, its assumptions, and the symptom. Read the most relevant records. If an import is incomplete, also check the relevant notes that remain. An empty search result does not prove that the test is new.
 
-Create only missing files. If a path contains unrelated material, stop and clarify. Keep these first two files short enough to read on every restart (aim for 500 words combined):
+### 2. Identify the branches
 
-- `charter.md`: question, success test, constraints and non-goals. Only change the objective on user direction.
-- `status.md`: current decision, active attempt ID or none, latest observation with evidence, next concrete action, blockers and any incomplete import. Include this restart rule: **Read the charter and active record. Before a new attempt, search the frontier and attempts by mechanism and failure symptom. Cite the closest IDs and what changed. Record results and update this file before yielding.**
+Start with an observation and cite its source. Ask: **Which explanations would lead to different actions?** Keep those branches on the frontier. To verify a single claim, state what would show that it is wrong. Do not invent an alternative just to fill a field.
 
-Start `frontier.md` with one row per approach, not one row per run. Use `approach + aliases | open, active, blocked or ruled out in scope | reason + attempt IDs | next test or reopen condition`. Keep old rows searchable. Split large families into linked files as needed.
+### 3. Select one test
 
-Add `knowledge.md` only for reusable findings. State scope, evidence IDs and exceptions. Link corrections rather than silently replacing claims. Add `decisions/` only for lasting choices with alternatives and reasons. Keep raw evidence in existing project locations or `artifacts/` under the ledger.
+Start with the most important open decision. Choose the least costly reliable test that could change it. Before the test, state what you will do for each expected result: “If X, do A. If Y, do B.” If the actions are the same, check whether you need the test.
 
-## Orient on every start, retry or context reset
+Cite the closest prior attempts. State what makes this test different. Repeat an earlier test only if you can name the uncertainty the repeat would resolve.
 
-1. Read `charter.md`, `status.md` and the active record. Check the actual workspace, running work and evidence before trusting a checkpoint. Resolve stale pointers or interrupted writes first. Resume a pending test rather than launching a duplicate.
-2. Search the frontier, knowledge and attempt records by **what the approach changes**, assumptions, synonyms, and the failure symptom. Follow related IDs even if the names differ. For example, `rg -in 'fan.?out|invalidation|dirty set|recompute' .research/` or use the host's text search. Read the closest records and check decisive source passages. Don't load the archive wholesale.
-3. If import is incomplete, search relevant unprocessed notes too. Report gaps in coverage. No match is not proof of novelty.
+### 4. Record the result
 
-## Before spending effort
+Run one [attempt](references/ledger.md) at a time. Record what you observed, the test conditions, and how to check the result. Record your explanation separately.
 
-For each materially different test, create `attempts/A0001.md` (optional `-short-name` suffix) using the next unused ID. Use exactly one `State:` line, one of the listed values and the exact field labels below. Put each value on its label's line. One record per hypothesis and test, not per tool call or retry. Use this format:
+State which branches the evidence supports, which it rules out, and which remain open. Limit the conclusion to the conditions you tested. If the measurement failed, the test is inconclusive. If several branches use the same result, link each branch to it. Do not count it as separate evidence.
 
-```markdown
-# A0001 — Approach and searchable aliases
+### 5. Check decisions that used a changed fact
 
-State: proposed | active | supported | refuted | inconclusive | blocked
-Question and prediction:
-Mechanism and assumptions:
-Closest attempts and material difference:
-Test, baseline, success and stop conditions:
-Observations and evidence:
-Interpretation and limits:
-Reopen if / next action:
-```
+**When a fact changes, ask: “What did we decide because of it?”** Reopen any answer you can no longer justify. Ask the same question for each answer you reopen. Keep what still has enough evidence. Link the correction to the old result so the next agent knows why it changed.
 
-Fill the first five fields before work. If nothing matched, record the search terms and scope. If a previous attempt already answers the question under the same conditions, **do not repeat it**. Choose another test or report the blocker. For deliberate replication, name the uncertain evidence and the result that would resolve it.
+### 6. Return to the frontier
 
-Example: A0012 found that one edit invalidated every module. Replacing the dirty queue with a set still visits every module. Instead, test whether tracking dependencies per symbol reduces the number visited. Record that difference before implementing it.
+Stop when you meet the charter's success condition or reach the user's stopping point. Otherwise, compare the proposed next test with the best open alternative. Check earlier branches, not just the latest one. Record your choice and the reason.
 
-## Run, checkpoint, decide
+- **Descend:** Continue on this branch if the result makes its next test the best choice.
+- **Backtrack:** Choose an earlier alternative if the current branch is complete, blocked, or less useful. Record why you left it and when to return.
+- **Cross-link:** If a result changes another branch, update that branch before you choose the next test.
+- **Switch graphs:** If a separate question blocks the decision, record the fact you need and the branch that needs it. Return to that branch when you have the fact.
 
-- Mark the attempt active and point `status.md` to it with `Active: A0001` before starting. Set `Active: none` when finished. At each decisive observation, append the result, relevant revision/configuration, reproducible command or source location, and what remains. Update the next action immediately; don't wait for compaction or a final answer.
-- Separate observation from explanation. A broken test harness is not a refuted hypothesis. State what the result rules out **and what it leaves open**. Give a concrete condition for reopening. Preserve earlier results and link follow-ups.
-- Update the frontier and any affected findings, then refresh status last. Confirm links resolve. If several attempts hit the same obstacle, identify the shared assumption and propose a test that distinguishes explanations before another variation.
-- Report the attempt ID, verdict, evidence, and next decision. Respect the requested stopping point. A well-supported negative result can complete an investigation; it does not satisfy a request for a working fix.
+If no useful test is possible, report what prevents it and what would let you continue. Do not change the goal. A negative result can answer a question. It does not satisfy a request for a working fix.
+
+## Example: check the count before ordering chairs
+
+A book club has five chairs. Attempt A0012 found six entries on the signup sheet. Six entries do not necessarily mean six people. Before ordering a chair, check what each signup number identifies.
+
+- If each number identifies one person, count the distinct numbers. Order a chair if six people signed up. Keep the five chairs if only five people signed up.
+- Suppose you find five distinct numbers. Later, the organizer tells you that a number identifies a household. Keep the count of five numbers. Reopen the headcount, then reopen the chair decision. Ask how many people will come from each household. Do not recount the same numbers.
+
+## Save the next action
+
+**`frontier.md`: one entry per approach, not per test run.** Include the known fact and its source, the hypothesis and its other names, and the test that distinguishes it. Record the branch status, reason, attempt IDs, and next test or condition for reopening. Group branches by question when useful. Link to shared facts. Keep closed branches available for search.
+
+**`status.md`: one `Cursor:` line for the next investigator.** State the question, selected branch, reason, and next action. If you switch graphs, include the branch to return to and when to return. Keep the cursor separate from the active attempt ID.
+
+Example: `Cursor: attendance / count people per household / five IDs count households, not people / ask the organizer / return to the chair decision when the headcount is known.`
+
+**Attempt records:** With the Pi extension, use the research tools for live attempts. Without the extension, use the same Markdown fields. Keep manual branch notes and the cursor outside the sections that the extension maintains. See [ledger files and tool steps](references/ledger.md) for the fields, checkpoints, and strategy reviews.
+
+If you cannot verify a result, follow the [stalled-check procedure](references/ledger.md#when-a-verification-check-stalls). A `Parked check:` is not a successful check. If the user accepts the uncertainty, continue independent work. Do not repeat that check without new evidence or user direction.

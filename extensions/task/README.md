@@ -4,7 +4,7 @@ Use `/task` when you want Pi to keep working until there's evidence the job is d
 
 ## Start a task
 
-After [installing pi-x](../../README.md#install), start `pi` from the project you want to change. Type `/task` commands into Pi's editor, not your shell.
+After [installing pi-x](../../docs/how-to/install.md), start `pi` from the project you want to change. Type `/task` commands into Pi's editor, not your shell.
 
 Run `/task` with no arguments to choose how to verify the work, enter a task prompt, and pick the required models. In the terminal editor, **Enter** submits the text and **Shift+Enter** (or **Ctrl+J**) adds a line. **Esc** cancels setup without saving or starting a task.
 

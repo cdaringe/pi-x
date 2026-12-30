@@ -12,7 +12,7 @@ systemd-run --user --scope --quiet --expand-environment=no -- true
 
 If that fails, leave the guard disabled. It needs to be Pi's only Bash override: if an extension such as `pi-bash-timeout` takes over the tool, the guard blocks the call rather than running it unsupervised.
 
-The [pi-x package](../../README.md#install) loads the guard. To try just this extension from a checkout, run these from the repo root:
+The [pi-x package](../../docs/how-to/install.md) loads the guard. To try just this extension from a checkout, run these from the repo root:
 
 ```sh
 corepack pnpm install --frozen-lockfile

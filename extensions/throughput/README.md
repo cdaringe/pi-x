@@ -2,7 +2,7 @@
 
 Throughput adds `PP≈ 180.4 | decode≈ 36.2 tok/s` to Pi's footer without replacing the usual model, cost, or other extension statuses.
 
-Install [pi-x](../../README.md#install), open Pi, and send a prompt. The numbers appear after the first usable response from the current model. A dash means there isn't a sample for that number yet. There's nothing to configure. If you use a custom footer and don't see the rates, check whether it shows extension statuses.
+Install [pi-x](../../docs/how-to/install.md), open Pi, and send a prompt. The numbers appear after the first usable response from the current model. A dash means there isn't a sample for that number yet. There's nothing to configure. If you use a custom footer and don't see the rates, check whether it shows extension statuses.
 
 ## What the numbers mean
 

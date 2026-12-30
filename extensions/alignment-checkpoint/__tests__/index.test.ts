@@ -20,10 +20,16 @@ import {
   SettingsManager,
   type ExtensionFactory,
 } from "@earendil-works/pi-coding-agent";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import checkpoint from "../src/index.js";
 
-const setup = async (extra?: ExtensionFactory) => {
+const setup = async ({
+  extra,
+  random = () => 0,
+}: {
+  extra?: ExtensionFactory;
+  random?: () => number;
+} = {}) => {
   const cwd = mkdtempSync(join(tmpdir(), "alignment-"));
   const agentDir = mkdtempSync(join(tmpdir(), "agent-"));
   const rules = join(cwd, "AGENTS.md");
@@ -38,7 +44,7 @@ const setup = async (extra?: ExtensionFactory) => {
       extensionFactories: [
         (pi) => pi.registerProvider(faux.provider),
         ...(extra ? [extra] : []),
-        checkpoint,
+        (pi) => checkpoint(pi, random),
       ],
       noExtensions: true,
       noPromptTemplates: true,
@@ -120,14 +126,73 @@ it("holds the whole first batch, permits a revised action and resets on a new us
   ]);
 });
 
+it("halves the chance only after a block and makes one decision per batch", async () => {
+  const random = vi
+    .fn(() => 0.125)
+    .mockReturnValueOnce(0.5)
+    .mockReturnValueOnce(0.49)
+    .mockReturnValueOnce(0.25)
+    .mockReturnValueOnce(0.24);
+  const { faux, session, results } = await setup({ random });
+  const checks = [
+    ["first", true],
+    ["skip at 50%", false],
+    ["block at 50%", true],
+    ["skip at 25%", false],
+    ["block at 25%", true],
+    ["skip at 12.5%", false],
+  ] as const;
+  faux.setResponses([
+    done(),
+    ...checks.flatMap((_, index) => [
+      batch(`${index}-a`, `${index}-b`),
+      done(),
+    ]),
+  ]);
+  await session.prompt("Text only");
+  expect(random).not.toHaveBeenCalled();
+  for (const [prompt] of checks) await session.prompt(prompt);
+  expect(results().map((result) => result.isError)).toEqual(
+    checks.flatMap(([, blocked]) => [blocked, blocked]),
+  );
+  expect(random).toHaveBeenCalledTimes(checks.length - 1);
+});
+
+it("refreshes changed instructions even when the batch passes", async () => {
+  const random = vi.fn(() => 0).mockReturnValueOnce(0.5);
+  const { rules, faux, session, results } = await setup({ random });
+  faux.setResponses([
+    batch("first"),
+    () => {
+      writeFileSync(rules, "changed rules");
+      return batch("passes", "sibling");
+    },
+    ({ messages }) => {
+      expect(getCurrentSystemPrompt(messages)).toContain("changed rules");
+      return batch("continues");
+    },
+    done(),
+  ]);
+  await session.prompt("Work");
+  expect(results().map((result) => result.isError)).toEqual([
+    true,
+    false,
+    false,
+    false,
+  ]);
+  expect(random).toHaveBeenCalledTimes(1);
+});
+
 it.each([false, true])(
   "refreshes both rule sources and rechecks mid-run changes (forced prompt: %s)",
   async (forced) => {
-    const { rules, global, faux, session, results } = await setup((pi) => {
-      if (forced)
-        pi.on("before_agent_start", (event) => ({
-          systemPrompt: `${event.systemPrompt}\nCLM guidance`,
-        }));
+    const { rules, global, faux, session, results } = await setup({
+      extra: (pi) => {
+        if (forced)
+          pi.on("before_agent_start", (event) => ({
+            systemPrompt: `${event.systemPrompt}\nCLM guidance`,
+          }));
+      },
     });
     writeFileSync(global, "new global rules");
     writeFileSync(rules, "new project rules");
@@ -168,7 +233,7 @@ it.each([false, true])(
   },
 );
 
-it("holds the next batch after native compaction and then releases it", async () => {
+it("does not rearm after native compaction", async () => {
   const { session, faux, results } = await setup();
   faux.setResponses([
     batch("first"),
@@ -191,42 +256,33 @@ it("holds the next batch after native compaction and then releases it", async ()
       });
       return batch("after-compaction");
     },
-    batch("retry"),
     done(),
   ]);
   await session.prompt("Work");
   expect(results().map((result) => result.isError)).toEqual([
     true,
     false,
-    true,
     false,
   ]);
 });
 
-it("rearms on a new CLM revision but not on a rejected edit", async () => {
-  const { session, faux, results } = await setup((pi) => {
-    pi.on("turn_end", ({ turnIndex }) => {
-      if (turnIndex === 1 || turnIndex === 3)
-        pi.appendEntry("live-context-state", {
-          enabled: true,
-          lastOutcome: { kind: turnIndex === 1 ? "applied" : "rejected" },
-          revision: 1,
-          version: 1,
-        });
-    });
+it("does not rearm on a new CLM revision", async () => {
+  const { session, faux, results } = await setup({
+    extra: (pi) => {
+      pi.on("turn_end", ({ turnIndex }) => {
+        if (turnIndex === 1)
+          pi.appendEntry("live-context-state", {
+            enabled: true,
+            lastOutcome: { kind: "applied" },
+            revision: 1,
+            version: 1,
+          });
+      });
+    },
   });
-  faux.setResponses([
-    batch("first"),
-    batch("ok"),
-    batch("after-edit"),
-    batch("ok2"),
-    batch("after-rejection"),
-    done(),
-  ]);
+  faux.setResponses([batch("first"), batch("ok"), batch("after-edit"), done()]);
   await session.prompt("Work");
   expect(results().map((result) => result.isError)).toEqual([
-    true,
-    false,
     true,
     false,
     false,

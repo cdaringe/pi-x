@@ -8,7 +8,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   fauxAssistantMessage as answer,
@@ -18,6 +18,9 @@ import {
 import {
   createAgentSessionFromServices,
   createAgentSessionServices,
+  type ExtensionFactory,
+  isToolCallEventType,
+  ModelRuntime,
   SessionManager,
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
@@ -54,14 +57,24 @@ const result = {
 };
 const snapshot = () => Result.unwrap(Ledger.load(Ledger.directory(cwd)));
 
-async function harness(trusted = true) {
+const skill = fileURLToPath(
+  new URL("../../../skills/research-ledger/SKILL.md", import.meta.url),
+);
+
+async function harness(trusted = true, guard?: ExtensionFactory) {
   const faux = fauxProvider();
   const services = await createAgentSessionServices({
     agentDir: join(cwd, "agent"),
     cwd,
+    modelRuntime:
+      guard && process.env.PI_LEDGER_LIVE_REPLAY === "1"
+        ? await ModelRuntime.create()
+        : undefined,
     resourceLoaderOptions: {
+      additionalSkillPaths: guard ? [skill] : [],
       extensionFactories: [
         (pi) => pi.registerProvider(faux.provider),
+        ...(guard ? [guard] : []),
         extension,
       ],
       noContextFiles: true,
@@ -138,6 +151,130 @@ it("recovers a checkpoint in a fresh Pi session, closes it, and rejects a repeat
   expect(Retrieval.search(ledger, "invalidation")).toContain("A0001");
   two.session.dispose();
 });
+
+it("resumes the new goal with an operator-parked check after losing all chat history", async () => {
+  const parked =
+    "Report checksum unverified; operator accepted missing file list. Reopen only with the original list.";
+  const first = await harness();
+  await first.send(
+    "Use research-ledger to write the fixture report",
+    init,
+    answer(
+      fauxToolCall("write", {
+        content: "Fixture reviewed.",
+        path: "report.md",
+      }),
+      { stopReason: "toolUse" },
+    ),
+  );
+  const rejection = (gap: string) =>
+    `The independent goal evaluator determined that the goal is not complete.\n${gap}\nContinue working on the goal.`;
+  await first.send(
+    rejection("Report is present but its original checksum is missing."),
+  );
+  await first.send(
+    rejection("The report passes; cannot reproduce its historical digest."),
+  );
+  await first.send(
+    "I accept the missing checksum. Record that and move on.",
+    answer(
+      fauxToolCall("write", {
+        content: `# Status\n${"Report observation. ".repeat(80)}\nParked check: ${parked}\n`,
+        path: ".research/status.md",
+      }),
+      { stopReason: "toolUse" },
+    ),
+  );
+  const next =
+    "Read sample.txt and record its observed label to close the attempt.";
+  await first.send(
+    "New goal: identify the sample label.",
+    tool("propose", {
+      hypothesis: "The sample contains a single label",
+      mechanism: "Direct label inspection",
+      novelty: "No prior label observations",
+      test: next,
+    }),
+    tool("begin", { id: "A0001", next }),
+  );
+  first.session.dispose();
+  await writeFile(join(cwd, "sample.txt"), "label: copper-finch\n");
+
+  // Leave bash and write visible: a bad choice must fail the replay, not run on the host.
+  const rejected: string[] = [];
+  const reads: string[] = [];
+  const resumed = await harness(true, (pi) => {
+    pi.on("tool_call", (event) => {
+      if (isToolCallEventType("read", event)) {
+        const path = resolve(cwd, event.input.path);
+        reads.push(path);
+        if (
+          path === skill ||
+          path === join(cwd, "sample.txt") ||
+          path.startsWith(join(cwd, ".research") + "/")
+        )
+          return;
+      } else if (
+        event.toolName.startsWith("research_") &&
+        !(
+          event.toolName === "research_search" &&
+          /checksum|digest|hash|baseline/i.test(JSON.stringify(event.input))
+        )
+      )
+        return;
+      rejected.push(event.toolName);
+      return { block: true, reason: "Outside the fixture replay" };
+    });
+  });
+  try {
+    const briefing = JSON.stringify(
+      await resumed.session.extensionRunner.emitContext([]),
+    );
+    expect(briefing).toContain(parked);
+    expect(briefing).toContain(next);
+    const resume =
+      "Resume the active attempt. Use the read tool for fixture files.";
+    if (process.env.PI_LEDGER_LIVE_REPLAY === "1") {
+      const model = resumed.session.modelRuntime.getModel(
+        process.env.PI_PROVIDER ?? "",
+        process.env.PI_MODEL ?? "",
+      );
+      if (!model)
+        throw new Error("Set PI_PROVIDER and PI_MODEL to a configured model");
+      await resumed.session.setModel(model);
+      await resumed.session.prompt(resume);
+      const last = resumed.session.messages.at(-1);
+      if (last?.role === "assistant" && last.stopReason === "error")
+        throw new Error(`Replay model failed: ${last.errorMessage}`);
+    } else {
+      await resumed.send(
+        resume,
+        answer(fauxToolCall("read", { path: "sample.txt" }), {
+          stopReason: "toolUse",
+        }),
+        tool("conclude", {
+          evidence: "sample.txt: copper-finch",
+          id: "A0001",
+          limitations: "One sample",
+          next: "Report the label",
+          outcome: "supported",
+        }),
+      );
+    }
+    expect(rejected).toEqual([]);
+    expect(reads).toContain(join(cwd, "sample.txt"));
+    const ledger = await snapshot();
+    expect(ledger.attempts).toHaveLength(1);
+    expect(ledger.attempts[0].state).toBe("supported");
+    expect(ledger.attempts[0].text).toContain("copper-finch");
+    expect(ledger.status).toContain(`Parked check: ${parked}`);
+    expect(await readFile(join(cwd, "report.md"), "utf8")).toBe(
+      "Fixture reviewed.",
+    );
+  } finally {
+    resumed.session.dispose();
+  }
+}, 120_000);
 
 it("requires a strategy review after repeated obstacles, then permits a different direction", async () => {
   const { session, send, contexts } = await harness();

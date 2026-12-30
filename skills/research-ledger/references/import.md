@@ -4,7 +4,7 @@ Build a searchable ledger **alongside** the original Markdown. Treat notes as hi
 
 ## 1. Inventory
 
-Use the specified source paths and destination. For preview, report the inventory, proposed mapping and ambiguities without writing. Otherwise initialize the starting files from the main skill. If the current research objective is not supplied, mark it unknown; do not promote an old objective to the charter. For unattended import record ambiguities as such and continue without user interaction.
+Use the specified source paths and destination. For preview, report the inventory, proposed mapping and ambiguities without writing. Otherwise initialize the [starting files](ledger.md#setup-and-restart). If the current research objective is not supplied, mark it unknown; do not promote an old objective to the charter. For unattended import record ambiguities as such and continue without user interaction.
 
 Inventory the requested Markdown files in stable path order. Include nested notes, exclude the destination, and do not follow symlinks outside the requested scope. Check for ignored or hidden research files; report any omissions. For a large corpus, generate the list with file tools rather than transcribing filenames from chat.
 
@@ -37,7 +37,7 @@ Start new entries as `pending`. On resume compare the inventory with disk. Skip 
 Start with a few representative files. Honor any requested batch limit. Process one coherent section at a time, not the whole corpus in context. Before writing, search existing records for the source path, aliases, mechanism, conditions and outcome. This also repairs an interruption between writing a record and updating the inventory.
 
 - Split a document that describes several tests. Merge duplicate descriptions of the **same** test, retaining all citations. Link similar but distinct tests. If identity is ambiguous, flag it for review instead of guessing.
-- Use the main skill's attempt format. Mark imported records `Origin: retrospective`. Cite `path + heading or line range + source fingerprint` for each result. Where available, link the original test, log or commit. Distinguish a note's report from independently checked evidence.
+- Use the [Markdown attempt format](ledger.md#without-the-extension). Mark imported records `Origin: retrospective`. Cite `path + heading or line range + source fingerprint` for each result. Where available, link the original test, log or commit. Distinguish a note's report from independently checked evidence.
 - An idea is `proposed`, not a run. Work started without a recorded outcome is `inconclusive` unless a specific blocker is documented. Reserve `active` for confirmed current work. Do not invent predictions, dates, results, causes or reopen conditions. Use `unknown` or clearly label a new recommendation.
 - Put reusable findings in `knowledge.md`, lasting decisions in `decisions/`, and untested directions in `frontier.md`. Don't manufacture an attempt for a reference document. Keep conflicting claims with both citations and an open question about how to resolve them.
 

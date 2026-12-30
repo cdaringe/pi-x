@@ -6,7 +6,7 @@ Use interactive Pi or a Pi RPC client on a Unix-like system. Background Tasks is
 
 ## Try a job
 
-[Install pi-x](../../README.md#install), open Pi in your project, and paste this into the prompt:
+[Install pi-x](../../docs/how-to/install.md), open Pi in your project, and paste this into the prompt:
 
 ```text
 Use background_tasks to run `sleep 10; echo 'background job finished'`. Don't wait or poll for it.
@@ -83,7 +83,7 @@ OCaml-style modules use namespace imports, module-local `T` types, and free func
 
 ## Develop
 
-From the repository root, after [installing dependencies](../../README.md#work-on-the-extensions):
+From the repository root, after [installing dependencies](../../docs/how-to/develop.md):
 
 ```sh
 pi --no-extensions -e ./extensions/background-tasks/src/index.ts

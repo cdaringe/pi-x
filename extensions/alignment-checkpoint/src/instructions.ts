@@ -50,13 +50,17 @@ export const trackInstructions = (options: PromptOptions) => {
   }
   options.contextFiles = initial;
   let current = initial;
+  const refreshChanged = () => {
+    const next = current.map(refresh);
+    const changed = next.some((file, index) => file !== current[index]);
+    current = next;
+    return changed;
+  };
   return {
-    changed: () => current.some((file) => refresh(file) !== file),
     paths: initial.map(({ path }) => path),
+    refreshChanged,
     update: (messages: Messages) => {
-      const next = current.map(refresh);
-      const changed = next.some((file, index) => file !== current[index]);
-      current = next;
+      const changed = refreshChanged();
       const changes = changesSince(initial, current);
       if (!changes.length) return { changed };
       const system = messages
