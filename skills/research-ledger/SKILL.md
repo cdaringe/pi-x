@@ -35,13 +35,15 @@ Start with an observation and cite its source. Ask: **Which explanations would l
 
 Start with the most important open decision. Choose the least costly reliable test that could change it. Before the test, state what you will do for each expected result: “If X, do A. If Y, do B.” If the actions are the same, check whether you need the test.
 
-Cite the closest prior attempts. State what makes this test different. Repeat an earlier test only if you can name the uncertainty the repeat would resolve.
+Cite the closest prior attempts. Use earlier results to decide what still needs a test. If you need to know whether a result holds under different conditions, change the relevant condition. State what you changed and why. If you doubt a measurement, repeat it under the same conditions or check it with another method. Say what the new test can tell you that the earlier one could not.
 
 ### 4. Record the result
 
 Run one [attempt](references/ledger.md) at a time. Record what you observed, the test conditions, and how to check the result. Record your explanation separately.
 
-State which branches the evidence supports, which it rules out, and which remain open. Limit the conclusion to the conditions you tested. If the measurement failed, the test is inconclusive. If several branches use the same result, link each branch to it. Do not count it as separate evidence.
+A recorded result is not a guarantee that the test was sound. Ask: **What could this test have missed?** State which explanations the result supports or rules out under the conditions you tested. If another explanation still fits and would change the decision, keep it open. Look for an observation that separates the explanations before you call the question answered.
+
+If the measurement failed, the test is inconclusive. If several branches use the same result, link each branch to it. Do not count it as separate evidence.
 
 ### 5. Check decisions that used a changed fact
 
