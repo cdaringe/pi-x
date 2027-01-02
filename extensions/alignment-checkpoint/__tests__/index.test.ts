@@ -1,5 +1,6 @@
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -25,16 +26,21 @@ import checkpoint from "../src/index.js";
 
 const setup = async ({
   extra,
+  project = (root: string) => {
+    writeFileSync(join(root, "AGENTS.md"), "initial project rules");
+    return root;
+  },
   random = () => 0,
 }: {
   extra?: ExtensionFactory;
+  project?: (root: string) => string;
   random?: () => number;
 } = {}) => {
-  const cwd = mkdtempSync(join(tmpdir(), "alignment-"));
+  const root = mkdtempSync(join(tmpdir(), "alignment-"));
+  const cwd = project(root);
   const agentDir = mkdtempSync(join(tmpdir(), "agent-"));
   const rules = join(cwd, "AGENTS.md");
   const global = join(agentDir, "AGENTS.md");
-  writeFileSync(rules, "initial project rules");
   writeFileSync(global, "initial global rules");
   const faux = fauxProvider();
   const services = await createAgentSessionServices({
@@ -64,7 +70,7 @@ const setup = async ({
   const errors: unknown[] = [];
   onTestFinished(() => {
     session.dispose();
-    for (const dir of [cwd, agentDir])
+    for (const dir of [root, agentDir])
       rmSync(dir, { force: true, recursive: true });
     expect(errors).toEqual([]);
   });
@@ -125,6 +131,37 @@ it("holds the whole first batch, permits a revised action and resets on a new us
     true,
   ]);
 });
+
+it.each([
+  { blocked: true, marker: "directory", repoRules: true },
+  { blocked: true, marker: "file", repoRules: true },
+  { blocked: false, marker: "directory", repoRules: false },
+  { blocked: false, marker: "none", repoRules: true },
+])(
+  "scopes nested checks to the nearest repo: %o",
+  async ({ marker, repoRules, blocked }) => {
+    const { faux, session, results } = await setup({
+      project: (root) => {
+        const repo = join(root, "repo");
+        const cwd = join(repo, "src");
+        mkdirSync(cwd, { recursive: true });
+        writeFileSync(join(root, "AGENTS.md"), "outside rules");
+        if (marker === "directory") mkdirSync(join(repo, ".git"));
+        if (marker === "file")
+          writeFileSync(join(repo, ".git"), "gitdir: ../metadata");
+        if (repoRules) writeFileSync(join(repo, "AGENTS.md"), "repo rules");
+        else writeFileSync(join(repo, "CLAUDE.md"), "other context");
+        return cwd;
+      },
+    });
+    faux.setResponses([batch("first", "sibling"), done()]);
+    await session.prompt("Work");
+    expect(results().map((result) => result.isError)).toEqual([
+      blocked,
+      blocked,
+    ]);
+  },
+);
 
 it("halves the chance only after a block and makes one decision per batch", async () => {
   const random = vi

@@ -1,4 +1,5 @@
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import type {
   BeforeAgentStartEvent,
   ContextWithSystemEvent,
@@ -7,6 +8,29 @@ import type {
 type PromptOptions = BeforeAgentStartEvent["systemPromptOptions"];
 type Instruction = PromptOptions["contextFiles"][number];
 type Messages = ContextWithSystemEvent["messages"];
+
+const hasProjectRules = ({ cwd, contextFiles }: PromptOptions): boolean => {
+  const start = resolve(cwd);
+  const ruleDirs = new Set(
+    contextFiles
+      .filter(({ path }) =>
+        ["AGENTS.md", "AGENTS.MD", "AGENTS.override.md"].includes(
+          basename(path),
+        ),
+      )
+      .map(({ path }) => dirname(resolve(start, path))),
+  );
+  if (ruleDirs.has(start)) return true;
+  let dir = start;
+  let inherited = false;
+  while (true) {
+    if (existsSync(join(dir, ".git"))) return inherited;
+    const parent = dirname(dir);
+    if (dir === parent) return false;
+    dir = parent;
+    inherited ||= ruleDirs.has(dir);
+  }
+};
 
 // Refresh only Pi-selected paths. Respect --no-context-files and virtual files.
 const refresh = (file: Instruction): Instruction => {
@@ -57,6 +81,7 @@ export const trackInstructions = (options: PromptOptions) => {
     return changed;
   };
   return {
+    hasProjectRules: hasProjectRules(options),
     paths: initial.map(({ path }) => path),
     refreshChanged,
     update: (messages: Messages) => {

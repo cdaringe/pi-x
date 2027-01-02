@@ -43,6 +43,7 @@ export default function alignmentCheckpoint(
   });
 
   pi.on("tool_call", () => {
+    if (!instructions?.hasProjectRules) return;
     if (phase === "holding-batch")
       return {
         block: true,
@@ -50,13 +51,13 @@ export default function alignmentCheckpoint(
           "Held with the same alignment checkpoint. This call did not run.",
       };
     if (phase === "passing-batch") return;
-    if (phase === "ready" && !instructions?.refreshChanged()) return;
+    if (phase === "ready" && !instructions.refreshChanged()) return;
     if (chance < 1 && random() >= chance) {
       phase = "passing-batch";
       return;
     }
     chance /= 2;
     phase = "holding-batch";
-    return { block: true, reason: checkpoint(instructions?.paths ?? []) };
+    return { block: true, reason: checkpoint(instructions.paths) };
   });
 }
