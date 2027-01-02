@@ -23,6 +23,7 @@
       "./extensions/task/src/index.ts",
       "./extensions/throughput/src/index.ts",
       "./extensions/research-ledger/src/index.ts",
+      "./extensions/restore-sessions/src/index.ts",
       "./extensions/bash-stall-guard/src/index.ts",
       "./extensions/background-tasks/src/index.ts"
     ],

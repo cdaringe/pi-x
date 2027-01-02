@@ -1,0 +1,22 @@
+{
+  "name": "@cdaringe/pi-restore-sessions",
+  "version": "0.1.0",
+  "description": "Reopen interrupted Pi conversations in Ghostty on Linux and macOS",
+  "license": "MIT",
+  "type": "module",
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-tui": "1.4.0"
+  },
+  "dependencies": {
+    "@praha/byethrow": "^0.13.0"
+  }
+}
